@@ -22,3 +22,16 @@ def test_add_and_list_reviews():
     r = client.get("/reviews/1")
     assert r.status_code == 200
     assert "Great read" in r.json()
+
+
+def test_search_books_is_not_injectable():
+    # Before the fix these returned every book, and the UNION dumped the schema.
+    for payload in ["zzz%' OR 1=1 --", "zzz%' UNION SELECT 1, name, sql FROM sqlite_master --"]:
+        r = client.get("/books", params={"q": payload})
+        assert r.status_code == 200
+        assert r.json() == []
+
+
+def test_search_books_treats_like_wildcards_literally():
+    assert client.get("/books", params={"q": "%"}).json() == []
+    assert client.get("/books", params={"q": "_"}).json() == []
