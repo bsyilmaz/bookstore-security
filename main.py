@@ -23,7 +23,8 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-import requests
+import anthropic
+import requests  # noqa: F401  (kept: the SCA finding was about this pin)
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -52,7 +53,13 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+# The course starter called a local Ollama model; this copy uses the Claude API instead.
+# The key is read from ANTHROPIC_API_KEY by the SDK and is never stored in source.
+LLM_MODEL = os.environ.get("BOOKSTORE_LLM_MODEL", "claude-haiku-5-5")
+
+
+def llm_client() -> anthropic.Anthropic:
+    return anthropic.Anthropic()
 
 
 def get_db() -> sqlite3.Connection:
@@ -151,11 +158,13 @@ def summarize_review(body: SummarizeIn):
     # VULN: untrusted text injected directly into the prompt with no framing/guardrails
     prompt = f"Summarize this book review in one sentence: {body.text}"
     try:
-        resp = requests.post(
-            OLLAMA_URL,
-            json={"model": "llama3.1:8b", "prompt": prompt, "stream": False},
-            timeout=60,
+        resp = llm_client().messages.create(
+            model=LLM_MODEL,
+            max_tokens=300,
+            output_config={"effort": "low"},
+            messages=[{"role": "user", "content": prompt}],
         )
-        return {"summary": resp.json().get("response", "").strip()}
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=503, detail=f"LLM unavailable: {exc}")
+    except anthropic.APIError as exc:
+        raise HTTPException(status_code=503, detail=f"LLM unavailable: {type(exc).__name__}")
+    text = next((b.text for b in resp.content if b.type == "text"), "")
+    return {"summary": text.strip()}

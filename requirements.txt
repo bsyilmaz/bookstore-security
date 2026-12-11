@@ -5,3 +5,4 @@ pytest
 # Was requests==2.25.1 (pip-audit: 4 advisories in requests, plus idna 2.10 and urllib3 1.26.x
 # pulled in by it). 2.33.0 is the first release with every advisory fixed.
 requests>=2.33.0
+anthropic
