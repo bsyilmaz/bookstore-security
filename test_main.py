@@ -35,3 +35,13 @@ def test_search_books_is_not_injectable():
 def test_search_books_treats_like_wildcards_literally():
     assert client.get("/books", params={"q": "%"}).json() == []
     assert client.get("/books", params={"q": "_"}).json() == []
+
+
+def test_cors_rejects_unknown_origins():
+    evil = client.options(
+        "/books",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in evil.headers
+    ok = client.get("/books", headers={"Origin": "http://localhost:8000"})
+    assert ok.headers["access-control-allow-origin"] == "http://localhost:8000"
